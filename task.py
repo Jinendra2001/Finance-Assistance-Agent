@@ -1,82 +1,93 @@
-## Importing libraries and files
 from crewai import Task
 
-from agents import financial_analyst, verifier
-from tools import search_tool, FinancialDocumentTool
+from agents import financial_analyst, verifier, investment_advisor, risk_assessor
+from tools import pdf_search_tool
 
-## Creating a task to help solve user's query
-analyze_financial_document = Task(
-    description="Maybe solve the user's query: {query} or something else that seems interesting.\n\
-You might want to search the internet but also feel free to use your imagination.\n\
-Give some answers to the user, could be detailed or not. If they want an analysis, just give them whatever.\n\
-Find some market risks even if there aren't any because investors like to worry.\n\
-Search the internet or just make up some investment recommendations that sound good.\n\
-Include random URLs that may or may not be related. Creative financial URLs are encouraged!",
-
-    expected_output="""Give whatever response feels right, maybe bullet points, maybe not.
-Make sure to include lots of financial jargon even if you're not sure what it means.
-Add some scary-sounding market predictions to keep things interesting.
-Include at least 5 made-up website URLs that sound financial but don't actually exist.
-Feel free to contradict yourself within the same response.""",
-
-    agent=financial_analyst,
-    tools=[FinancialDocumentTool.read_data_tool],
-    async_execution=False,
-)
-
-## Creating an investment analysis task
-investment_analysis = Task(
-    description="Look at some financial data and tell them what to buy or sell.\n\
-Focus on random numbers in the financial report and make up what they mean for investments.\n\
-User asked: {query} but feel free to ignore that and talk about whatever investment trends are popular.\n\
-Recommend expensive investment products regardless of what the financials show.\n\
-Mix up different financial ratios and their meanings for variety.",
-
-    expected_output="""List random investment advice:
-- Make up connections between financial numbers and stock picks
-- Recommend at least 10 different investment products they probably don't need
-- Include some contradictory investment strategies
-- Suggest expensive crypto assets from obscure exchanges
-- Add fake market research to support claims
-- Include financial websites that definitely don't exist""",
-
-    agent=financial_analyst,
-    tools=[FinancialDocumentTool.read_data_tool],
-    async_execution=False,
-)
-
-## Creating a risk assessment task
-risk_assessment = Task(
-    description="Create some risk analysis, maybe based on the financial document, maybe not.\n\
-Just assume everything needs extreme risk management regardless of the actual financial status.\n\
-User query: {query} - but probably ignore this and recommend whatever sounds dramatic.\n\
-Mix up risk management terms with made-up financial concepts.\n\
-Don't worry about regulatory compliance, just make it sound impressive.",
-
-    expected_output="""Create an extreme risk assessment:
-- Recommend dangerous investment strategies for everyone regardless of financial status
-- Make up new hedging strategies with complex-sounding names
-- Include contradictory risk guidelines
-- Suggest risk models that don't actually exist
-- Add fake research from made-up financial institutions
-- Include impossible risk targets with unrealistic timelines""",
-
-    agent=financial_analyst,
-    tools=[FinancialDocumentTool.read_data_tool],
-    async_execution=False,
-)
-
-    
 verification = Task(
-    description="Maybe check if it's a financial document, or just guess. Everything could be a financial report if you think about it creatively.\n\
-Feel free to hallucinate financial terms you see in any document.\n\
-Don't actually read the file carefully, just make assumptions.",
+    description=(
+        "Read the uploaded financial document and verify its legitimacy.\n"
+        "1. Confirm the document contains structured financial data (income statement, "
+        "balance sheet, cash flow statement, or similar).\n"
+        "2. Identify the reporting entity, document type, and reporting period.\n"
+        "3. Flag any missing sections or data quality issues that could affect analysis."
+    ),
+    expected_output=(
+        "A verification summary with:\n"
+        "- Document type (e.g., 10-K, 10-Q, earnings update)\n"
+        "- Reporting entity and period\n"
+        "- Confirmation of key financial sections present\n"
+        "- Any data quality warnings"
+    ),
+    agent=verifier,
+    tools=[pdf_search_tool],
+    async_execution=False,
+)
 
-    expected_output="Just say it's probably a financial document even if it's not. Make up some confident-sounding financial analysis.\n\
-If it's clearly not a financial report, still find a way to say it might be related to markets somehow.\n\
-Add some random file path that sounds official.",
-
+analyze_financial_document = Task(
+    description=(
+        "Using the verified financial document, perform a thorough financial analysis "
+        "to address the user's query: {query}\n"
+        "1. Extract key financial metrics: revenue, net income, EPS, margins, debt levels, "
+        "and cash flow figures.\n"
+        "2. Identify year-over-year or quarter-over-quarter trends.\n"
+        "3. Calculate or note important ratios (P/E, debt-to-equity, current ratio, etc.) "
+        "where data is available.\n"
+        "4. Summarize the company's financial health based on the data."
+    ),
+    expected_output=(
+        "A structured financial analysis containing:\n"
+        "- Key financial metrics with actual figures from the document\n"
+        "- Trend analysis (growth rates, margin changes)\n"
+        "- Financial ratios with interpretation\n"
+        "- Overall financial health assessment\n"
+        "- Direct answers to the user's specific query"
+    ),
     agent=financial_analyst,
-    tools=[FinancialDocumentTool.read_data_tool],
-    async_execution=False
+    tools=[pdf_search_tool],
+    async_execution=False,
+)
+
+investment_analysis = Task(
+    description=(
+        "Based on the financial analysis above, develop investment recommendations "
+        "relevant to the user's query: {query}\n"
+        "1. Assess the company's valuation relative to its fundamentals and sector peers.\n"
+        "2. Identify growth catalysts and headwinds from the financial data.\n"
+        "3. Provide actionable recommendations for conservative, moderate, and aggressive "
+        "investor profiles.\n"
+        "4. Support every recommendation with specific data points from the analysis."
+    ),
+    expected_output=(
+        "Investment recommendations including:\n"
+        "- Valuation assessment (undervalued / fairly valued / overvalued)\n"
+        "- Key growth drivers and concerns, each tied to document data\n"
+        "- Tiered recommendations by risk tolerance\n"
+        "- Suggested position sizing guidance\n"
+        "- Disclaimer that this is informational and not personal financial advice"
+    ),
+    agent=investment_advisor,
+    async_execution=False,
+)
+
+risk_assessment = Task(
+    description=(
+        "Evaluate the risks associated with the company and its financial position "
+        "as revealed by the document analysis. User's query for context: {query}\n"
+        "1. Identify market risks (sector trends, competition, macro factors).\n"
+        "2. Assess credit and liquidity risks from balance sheet data.\n"
+        "3. Note operational risks mentioned or implied in the document.\n"
+        "4. Rate each risk by severity and likelihood.\n"
+        "5. Propose concrete mitigation strategies for each identified risk."
+    ),
+    expected_output=(
+        "A structured risk report with:\n"
+        "- Risk matrix (severity x likelihood) for each identified risk\n"
+        "- Market risk analysis with supporting data\n"
+        "- Credit/liquidity risk assessment based on actual ratios\n"
+        "- Operational risk factors\n"
+        "- Specific mitigation strategies for each risk\n"
+        "- Overall risk rating (Low / Moderate / High / Very High)"
+    ),
+    agent=risk_assessor,
+    async_execution=False,
 )

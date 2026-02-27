@@ -1,38 +1,96 @@
-# Financial Document Analyzer - Debug Assignment
+# Financial Document Analyzer
 
 ## Project Overview
-A comprehensive financial document analysis system that processes corporate reports, financial statements, and investment documents using AI-powered analysis agents.
+
+A financial document analysis system that processes corporate reports, financial statements, and investment documents using AI-powered CrewAI agents. Requests are processed asynchronously via an RQ (Redis Queue) worker so the API can handle concurrent submissions.
 
 ## Getting Started
 
-### Install Required Libraries
+### 1. Install Python Dependencies
+
 ```sh
-pip install -r requirement.txt
+pip install -r requirements.txt
 ```
 
-### Sample Document
-The system analyzes financial documents like Tesla's Q2 2025 financial update.
+### 2. Start Redis
 
-**To add Tesla's financial document:**
-1. Download the Tesla Q2 2025 update from: https://www.tesla.com/sites/default/files/downloads/TSLA-Q2-2025-Update.pdf
-2. Save it as `data/sample.pdf` in the project directory
-3. Or upload any financial PDF through the API endpoint
+Redis is required as the job queue backend. Start it with Docker Compose:
 
-**Note:** Current `data/sample.pdf` is a placeholder - replace with actual Tesla financial document for proper testing.
+```sh
+docker compose up -d
+```
 
-# You're All Not Set!
-🐛 **Debug Mode Activated!** The project has bugs waiting to be squashed - your mission is to fix them and bring it to life.
+This starts:
+- **Redis** on `localhost:6379`
+- **RQ Dashboard** on `http://localhost:9181` (optional monitoring UI)
 
-## Debugging Instructions
+### 3. Start the RQ Worker
 
-1. **Identify the Bug**: Carefully read the code in each file and understand the expected behavior. There is a bug in each line of code. So be careful.
-2. **Fix the Bug**: Implement the necessary changes to fix the bug.
-3. **Test the Fix**: Run the project and verify that the bug is resolved.
-4. **Repeat**: Continue this process until all bugs are fixed.
+In a separate terminal, start the background worker that processes analysis jobs:
 
-## Expected Features
+```sh
+python worker.py
+```
+
+### 4. Start the API Server
+
+```sh
+python main.py
+```
+
+The API runs at `http://localhost:8000`.
+
+### 5. Sample Document
+
+Download a financial PDF for testing (e.g., Tesla Q2 2025):
+
+```sh
+mkdir -p data
+curl -o data/sample.pdf https://www.tesla.com/sites/default/files/downloads/TSLA-Q2-2025-Update.pdf
+```
+
+## API Usage
+
+### Submit a document for analysis
+
+```sh
+curl -X POST http://localhost:8000/analyze \
+  -F "file=@data/sample.pdf" \
+  -F "query=Analyze this financial document for investment insights"
+```
+
+Response (202 Accepted):
+
+```json
+{
+  "job_id": "abc-123",
+  "status": "queued",
+  "message": "Analysis job submitted. Poll GET /analyze/{job_id} for results."
+}
+```
+
+### Poll for results
+
+```sh
+curl http://localhost:8000/analyze/{job_id}
+```
+
+Possible statuses: `queued`, `started`, `finished`, `failed`.
+
+When `finished`, the response includes the full analysis.
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `OPENAI_API_KEY` | (required) | OpenAI API key for GPT-4 |
+| `REDIS_URL` | `redis://localhost:6379/0` | Redis connection URL |
+
+## Features
+
 - Upload financial documents (PDF format)
-- AI-powered financial analysis
+- Async job queue for concurrent request handling
+- AI-powered financial analysis (4-agent CrewAI pipeline)
 - Investment recommendations
 - Risk assessment
-- Market insights
+- Job monitoring via RQ Dashboard
